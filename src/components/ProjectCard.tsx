@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -45,6 +46,46 @@ export default function ProjectCard({ project, onEdit, priority = false }: Proje
   });
   const [paddingBottom, setPaddingBottom] = useState(project.cardPaddingBottom ?? 30);
   const cardRef = useRef<HTMLDivElement>(null);
+  const resizeOverlayRef = useRef<HTMLDivElement>(null);
+  const [resizeOverlayPosition, setResizeOverlayPosition] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isResizing) {
+      setResizeOverlayPosition(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const card = cardRef.current;
+      const overlay = resizeOverlayRef.current;
+      if (!card || !overlay) return;
+      const rect = card.getBoundingClientRect();
+      const margin = 16;
+      const gap = 8;
+      const above = rect.top - overlay.offsetHeight - gap;
+      // Prefer above the card; overlap its top edge when there is no room above.
+      const top = Math.max(margin, Math.min(
+        above >= margin ? above : rect.top + gap,
+        window.innerHeight - overlay.offsetHeight - margin
+      ));
+      const left = Math.max(margin, Math.min(rect.left,
+        window.innerWidth - overlay.offsetWidth - margin));
+      setResizeOverlayPosition(prev =>
+        prev?.top === top && prev.left === left ? prev : { top, left });
+    };
+
+    updatePosition();
+    const observer = new ResizeObserver(updatePosition);
+    if (cardRef.current) observer.observe(cardRef.current);
+    if (resizeOverlayRef.current) observer.observe(resizeOverlayRef.current);
+    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('resize', updatePosition);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [isResizing, dimensions.width, dimensions.height, paddingBottom]);
   const resizeStartRef = useRef<{x: number, y: number, w: number, h: number, padding: number} | null>(null);
   const originalImageRef = useRef<{width: number, height: number} | null>(null);
   const aspectRatioRef = useRef<number>(1);
@@ -417,7 +458,7 @@ export default function ProjectCard({ project, onEdit, priority = false }: Proje
 
   return (
     // Only attach attributes to the root for accessibility. Listeners are moved to the handle.
-    <div ref={setRefs} style={style} className={`${styles.card} ${currentVisibility !== 'public' ? styles.hidden : ''} ${isResizing ? styles.resizing : ''} ${isMemo ? styles.memoCard : ''}`} {...attributes}>
+    <div ref={setRefs} style={style} data-detail-link={hasDetailLink} className={`${styles.card} ${currentVisibility !== 'public' ? styles.hidden : ''} ${isResizing ? styles.resizing : ''} ${isMemo ? styles.memoCard : ''}`} {...attributes}>
       <div className={styles.imageWrapper}>
         {isMemo ? (
             <div
@@ -523,7 +564,7 @@ export default function ProjectCard({ project, onEdit, priority = false }: Proje
             <div className={`${styles.resizeHandle} ${styles.resizeHandleSW}`} onMouseDown={(e) => startResize(e, 'SW')} onTouchStart={(e) => startResize(e, 'SW')} />
             <div className={`${styles.resizeHandle} ${styles.resizeHandleSE}`} onMouseDown={(e) => startResize(e, 'SE')} onTouchStart={(e) => startResize(e, 'SE')} />
             
-            <div className={styles.resizeOverlay} onMouseDown={(e) => e.stopPropagation()}>
+            {createPortal(<div ref={resizeOverlayRef} className={styles.resizeOverlay} style={{ ...resizeOverlayPosition, visibility: resizeOverlayPosition ? 'visible' : 'hidden' }} role="dialog" aria-label="Card size settings" onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
                 <div className={styles.resizeControlsRow}>
                     <div className={styles.resizeInputGroup}>
                         <span className={styles.resizeLabel}>W</span>
@@ -566,7 +607,7 @@ export default function ProjectCard({ project, onEdit, priority = false }: Proje
                         <button className={styles.resetLink} onClick={handleResizeCancel}>Cancel</button>
                     </div>
                 </div>
-            </div>
+            </div>, document.body)}
         </>
       )}
 
