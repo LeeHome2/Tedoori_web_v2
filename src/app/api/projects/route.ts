@@ -88,6 +88,7 @@ export async function GET() {
       linkedItemId: row.details?.linkedItemId,
       showId: row.details?.showId,
       showTitle: row.details?.showTitle,
+      background: row.details?.background,
       hasDetailLink: row.details?.hasDetailLink,
       descriptionBlocks: row.details?.descriptionBlocks || [],
     };
@@ -231,6 +232,7 @@ export async function POST(request: Request) {
     linkedItemId: data.details?.linkedItemId,
     showId: data.details?.showId,
     showTitle: data.details?.showTitle,
+    background: data.details?.background,
     hasDetailLink: data.details?.hasDetailLink,
     descriptionBlocks: data.details?.descriptionBlocks || [],
   };
@@ -287,6 +289,7 @@ export async function PUT(request: Request) {
   // Ensure we preserve existing details if any
   const detailsToSave = {
       ...(project.details || {}),
+      ...(project.background !== undefined && { background: project.background }),
       cardWidth: project.cardWidth,
       cardHeight: project.cardHeight,
       cardPaddingBottom: project.cardPaddingBottom,
@@ -350,6 +353,7 @@ export async function PUT(request: Request) {
     linkedItemId: data.details?.linkedItemId,
     showId: data.details?.showId,
     showTitle: data.details?.showTitle,
+    background: data.details?.background,
     hasDetailLink: data.details?.hasDetailLink,
     descriptionBlocks: data.details?.descriptionBlocks || [],
   };
@@ -395,4 +399,33 @@ export async function DELETE(request: Request) {
   revalidatePath('/');
 
   return NextResponse.json({ success: true });
+}
+
+
+// Only change placement. Never send the lightweight home card as a full project update.
+export async function PATCH(request: Request) {
+  const supabase = await getAuthenticatedClient();
+  if (!supabase) return NextResponse.json({error:'Unauthorized'}, {status:401});
+  const { id, background } = await request.json();
+  if (typeof id !== 'string' || (background !== null && (!background ||
+      ![background.x,background.y,background.w,background.h].every(Number.isFinite) ||
+      background.x < 0 || background.y < 0 || background.w <= 0 || background.h <= 0 ||
+      background.x + background.w > 1.000001 || background.y + background.h > 1.000001))) {
+    return NextResponse.json({error:'Invalid placement'}, {status:400});
+  }
+  const {data} = await supabase.from('projects').select('details,updated_at').eq('id',id).single();
+  if (!data) return NextResponse.json({error:'Not found'}, {status:404});
+  if (background && data.details?.hasDetailLink !== false && !data.details?.background)
+    return NextResponse.json({error:'Linked project'}, {status:400});
+  const details = {...data.details};
+  if (background) {
+    const {x,y,w,h} = background;
+    details.background = {x,y,w,h};
+  } else delete details.background;
+  let query = supabase.from('projects').update({details}).eq('id',id);
+  if (data.updated_at) query = query.eq('updated_at',data.updated_at);
+  const {error} = await query.select('id').single();
+  if (error) return NextResponse.json({error:'Update failed'}, {status:409});
+  revalidatePath('/');
+  return NextResponse.json({success:true});
 }

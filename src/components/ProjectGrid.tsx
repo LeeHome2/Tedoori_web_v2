@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAddAction } from '@/context/AddActionContext';
 import { Project, MemoStyle } from "@/data/projects";
+import { useBackground } from './BackgroundLayer';
+import layerStyles from './BackgroundLayer.module.css';
 import ProjectCard from "./ProjectCard";
 import styles from "./ProjectGrid.module.css";
 import { useAdmin } from '@/context/AdminContext';
@@ -12,8 +14,9 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, rectSortingStr
 import Image from 'next/image';
 
 export default function ProjectGrid() {
-  const { projects, loading, error, clearError, addProject, updateProject, deleteProject, reorderProjects } = useProjects();
+  const { projects, refreshProjects, loading, error, clearError, addProject, updateProject, deleteProject, reorderProjects } = useProjects();
   const { isAdmin, adminMode } = useAdmin();
+  const layer = useBackground(projects, isAdmin && adminMode, refreshProjects);
   const { setAddAction } = useAddAction();
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -123,9 +126,9 @@ export default function ProjectGrid() {
 
   // Register add action for header
   useEffect(() => {
-    setAddAction(openAddModal);
+    setAddAction(layer.editing ? null : openAddModal);
     return () => setAddAction(null);
-  }, [openAddModal, setAddAction]);
+  }, [openAddModal, setAddAction, layer.editing]);
 
   const openEditModal = (project: Project) => {
       setEditingProject(project);
@@ -365,6 +368,9 @@ export default function ProjectGrid() {
       )}
 
       
+      {layer.toolbar}
+      <div className={layerStyles.stage}>
+      {layer.artwork}
       {isMounted ? (
         <DndContext
           sensors={sensors}
@@ -374,13 +380,13 @@ export default function ProjectGrid() {
           <SortableContext
             items={projects.map(p => p.id)}
             strategy={rectSortingStrategy}
-            disabled={!adminMode} // Disable sorting if not in admin mode
+            disabled={!adminMode || layer.editing} // Disable sorting if not in admin mode
           >
-            <div className={styles.grid}>
+            <div className={styles.grid} inert={layer.editing}>
               {projects.map((project, index) => (
                 <ProjectCard
                   key={project.id}
-                  project={project}
+                  project={layer.editing ? {...project, background:layer.boxFor(project)} : project}
                   onEdit={openEditModal}
                   priority={index < 8} // First 8 cards for faster initial load
                 />
@@ -409,6 +415,7 @@ export default function ProjectGrid() {
         </div>
       )}
 
+      </div>
       {/* Modal */}
       {isModalOpen && (
           <div style={{

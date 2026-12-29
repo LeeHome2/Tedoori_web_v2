@@ -22,6 +22,7 @@ export interface ProjectRow {
  * Project details JSONB structure
  */
 export interface ProjectDetails {
+  background?: import('@/data/projects').BackgroundBox | null;
   cardWidth?: number;
   cardHeight?: number;
   cardPaddingBottom?: number;

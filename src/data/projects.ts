@@ -77,7 +77,10 @@ export interface ContentBlock {
   order?: number;
 }
 
+export type BackgroundBox = { x:number; y:number; w:number; h:number };
+
 export interface Project {
+  background?: BackgroundBox | null;
   id: string;
   title: string;
   slug: string;

@@ -33,6 +33,7 @@ export default async function Home() {
         link: `/projet/${row.id}`,
         galleryImages: [], // 홈페이지에서는 사용하지 않음
         isVisible: row.is_visible,
+        background: row.details?.background,
         cardWidth: row.details?.cardWidth,
         cardHeight: row.details?.cardHeight,
         lockedAspectRatio: row.details?.lockedAspectRatio,

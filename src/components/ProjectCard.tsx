@@ -458,7 +458,7 @@ export default function ProjectCard({ project, onEdit, priority = false }: Proje
 
   return (
     // Only attach attributes to the root for accessibility. Listeners are moved to the handle.
-    <div ref={setRefs} style={style} data-detail-link={hasDetailLink} className={`${styles.card} ${currentVisibility !== 'public' ? styles.hidden : ''} ${isResizing ? styles.resizing : ''} ${isMemo ? styles.memoCard : ''}`} {...attributes}>
+    <div ref={setRefs} data-background={!!project.background} style={style} data-detail-link={hasDetailLink} className={`${styles.card} ${currentVisibility !== 'public' ? styles.hidden : ''} ${isResizing ? styles.resizing : ''} ${isMemo ? styles.memoCard : ''}`} {...attributes}>
       <div className={styles.imageWrapper}>
         {isMemo ? (
             <div
